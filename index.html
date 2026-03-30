@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tech Radar — Personal Technology Assessment</title>
+  <meta name="description" content="Plot and track your technology choices across Adopt, Trial, Assess, and Hold rings. Personal tech radar inspired by ThoughtWorks.">
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface-2: #242836;
+      --border: #2e3345;
+      --text: #e4e7ef;
+      --text-muted: #8b90a5;
+      --adopt: #22c55e;
+      --trial: #3b82f6;
+      --assess: #f59e0b;
+      --hold: #ef4444;
+      --adopt-bg: rgba(34,197,94,0.08);
+      --trial-bg: rgba(59,130,246,0.08);
+      --assess-bg: rgba(245,158,11,0.08);
+      --hold-bg: rgba(239,68,68,0.08);
+      --cat-lang: #a78bfa;
+      --cat-frame: #f472b6;
+      --cat-tool: #38bdf8;
+      --cat-tech: #34d399;
+      --radius: 10px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* HEADER */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .header h1 span { color: var(--trial); }
+    .header-actions { display: flex; gap: 8px; }
+
+    /* BUTTONS */
+    .btn {
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font);
+    }
+    .btn:hover { background: var(--border); }
+    .btn-primary {
+      background: var(--trial);
+      border-color: var(--trial);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-danger { border-color: var(--hold); color: var(--hold); }
+    .btn-danger:hover { background: var(--hold-bg); }
+
+    /* LAYOUT */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      height: calc(100vh - 65px);
+    }
+
+    /* RADAR */
+    .radar-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .radar-svg { max-width: 700px; max-height: 700px; width: 100%; height: auto; }
+
+    /* Ring labels */
+    .ring-label {
+      font-size: 11px;
+      fill: var(--text-muted);
+      text-anchor: middle;
+      pointer-events: none;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* Blips */
+    .blip {
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .blip:hover { transform: scale(1.3); }
+    .blip-circle {
+      stroke-width: 2;
+      stroke: var(--bg);
+    }
+    .blip-new {
+      stroke: #fff;
+      stroke-width: 2;
+      stroke-dasharray: 3 2;
+    }
+    .blip-label {
+      font-size: 9px;
+      fill: var(--text);
+      text-anchor: middle;
+      pointer-events: none;
+      font-weight: 500;
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-header h2 { font-size: 1rem; font-weight: 600; }
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+    }
+
+    /* FILTERS */
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .filter-chip {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      transition: all 0.15s;
+      font-family: var(--font);
+    }
+    .filter-chip.active {
+      background: var(--trial-bg);
+      border-color: var(--trial);
+      color: var(--trial);
+    }
+
+    /* ITEM LIST */
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-card {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .item-card:hover { border-color: var(--trial); }
+    .item-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .item-name { font-weight: 600; font-size: 0.9rem; }
+    .item-ring {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .ring-adopt { background: var(--adopt-bg); color: var(--adopt); }
+    .ring-trial { background: var(--trial-bg); color: var(--trial); }
+    .ring-assess { background: var(--assess-bg); color: var(--assess); }
+    .ring-hold { background: var(--hold-bg); color: var(--hold); }
+    .item-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .cat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      width: 440px;
+      max-width: 95vw;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h3 {
+      font-size: 1.1rem;
+      margin-bottom: 20px;
+      font-weight: 700;
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: var(--font);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color: var(--trial);
+    }
+    .form-group textarea { resize: vertical; min-height: 60px; }
+    .form-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    /* RING SELECTOR */
+    .ring-select {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .ring-option {
+      padding: 8px;
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: all 0.15s;
+      background: transparent;
+      font-family: var(--font);
+      color: var(--text-muted);
+    }
+    .ring-option:hover { border-color: var(--text-muted); }
+    .ring-option.selected { color: #fff; }
+    .ring-option[data-ring="adopt"].selected { border-color: var(--adopt); background: var(--adopt-bg); color: var(--adopt); }
+    .ring-option[data-ring="trial"].selected { border-color: var(--trial); background: var(--trial-bg); color: var(--trial); }
+    .ring-option[data-ring="assess"].selected { border-color: var(--assess); background: var(--assess-bg); color: var(--assess); }
+    .ring-option[data-ring="hold"].selected { border-color: var(--hold); background: var(--hold-bg); color: var(--hold); }
+
+    /* CATEGORY SELECTOR */
+    .cat-select {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .cat-option {
+      padding: 8px;
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: all 0.15s;
+      background: transparent;
+      font-family: var(--font);
+      color: var(--text-muted);
+    }
+    .cat-option:hover { border-color: var(--text-muted); }
+    .cat-option.selected { border-color: currentColor; }
+    .cat-option[data-cat="languages"] { }
+    .cat-option[data-cat="languages"].selected { color: var(--cat-lang); background: rgba(167,139,250,0.08); border-color: var(--cat-lang); }
+    .cat-option[data-cat="frameworks"] { }
+    .cat-option[data-cat="frameworks"].selected { color: var(--cat-frame); background: rgba(244,114,182,0.08); border-color: var(--cat-frame); }
+    .cat-option[data-cat="tools"] { }
+    .cat-option[data-cat="tools"].selected { color: var(--cat-tool); background: rgba(56,189,248,0.08); border-color: var(--cat-tool); }
+    .cat-option[data-cat="techniques"] { }
+    .cat-option[data-cat="techniques"].selected { color: var(--cat-tech); background: rgba(52,211,153,0.08); border-color: var(--cat-tech); }
+
+    /* LEGEND */
+    .legend {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      padding: 12px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      font-size: 0.85rem;
+      z-index: 200;
+      transition: transform 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* RESPONSIVE */
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto;
+      }
+      .radar-container { min-height: 50vh; }
+      .sidebar { max-height: 50vh; }
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state p { font-size: 0.9rem; margin-bottom: 16px; }
+    .empty-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.5; }
+
+    /* Scrollbar */
+    .sidebar-content::-webkit-scrollbar { width: 6px; }
+    .sidebar-content::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Quadrant labels */
+    .quadrant-label {
+      font-size: 10px;
+      fill: var(--text-muted);
+      text-anchor: middle;
+      pointer-events: none;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      opacity: 0.4;
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <div class="header">
+    <h1>🎯 Tech <span>Radar</span></h1>
+    <div class="header-actions">
+      <button class="btn btn-sm" onclick="importData()" title="Import JSON">📥 Import</button>
+      <button class="btn btn-sm" onclick="exportData()" title="Export JSON">📤 Export</button>
+      <button class="btn btn-sm btn-primary" onclick="openModal()">+ Add Tech</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="radar-container">
+      <svg class="radar-svg" viewBox="0 0 600 600" id="radar"></svg>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cat-lang)"></div>Languages</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cat-frame)"></div>Frameworks</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cat-tool)"></div>Tools</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cat-tech)"></div>Techniques</div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h2>Technologies</h2>
+        <span id="item-count" style="font-size:0.8rem;color:var(--text-muted)">0 items</span>
+      </div>
+      <div class="sidebar-content">
+        <div class="filter-row" id="filters">
+          <button class="filter-chip active" data-filter="all" onclick="setFilter('all')">All</button>
+          <button class="filter-chip" data-filter="adopt" onclick="setFilter('adopt')">Adopt</button>
+          <button class="filter-chip" data-filter="trial" onclick="setFilter('trial')">Trial</button>
+          <button class="filter-chip" data-filter="assess" onclick="setFilter('assess')">Assess</button>
+          <button class="filter-chip" data-filter="hold" onclick="setFilter('hold')">Hold</button>
+        </div>
+        <div class="item-list" id="item-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD/EDIT MODAL -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h3 id="modal-title">Add Technology</h3>
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="f-name" placeholder="e.g. TypeScript, Docker, TDD..." autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Ring</label>
+        <div class="ring-select">
+          <button class="ring-option" data-ring="adopt" onclick="selectRing('adopt')">Adopt</button>
+          <button class="ring-option" data-ring="trial" onclick="selectRing('trial')">Trial</button>
+          <button class="ring-option" data-ring="assess" onclick="selectRing('assess')">Assess</button>
+          <button class="ring-option" data-ring="hold" onclick="selectRing('hold')">Hold</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <div class="cat-select">
+          <button class="cat-option" data-cat="languages" onclick="selectCat('languages')">Languages</button>
+          <button class="cat-option" data-cat="frameworks" onclick="selectCat('frameworks')">Frameworks</button>
+          <button class="cat-option" data-cat="tools" onclick="selectCat('tools')">Tools</button>
+          <button class="cat-option" data-cat="techniques" onclick="selectCat('techniques')">Techniques</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description (optional)</label>
+        <textarea id="f-desc" placeholder="Why this rating? Notes, context..." rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" id="f-new" style="margin-right:6px">
+          New (recently added/changed)
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-danger btn-sm" id="delete-btn" onclick="deleteItem()" style="display:none;margin-right:auto">Delete</button>
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveItem()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <input type="file" id="file-input" accept=".json" style="display:none" onchange="handleImport(event)">
+
+  <script>
+    // ── DATA ──
+    const RINGS = ['adopt', 'trial', 'assess', 'hold'];
+    const CATEGORIES = ['languages', 'frameworks', 'tools', 'techniques'];
+    const RING_COLORS = { adopt: '#22c55e', trial: '#3b82f6', assess: '#f59e0b', hold: '#ef4444' };
+    const CAT_COLORS = { languages: '#a78bfa', frameworks: '#f472b6', tools: '#38bdf8', techniques: '#34d399' };
+    const RING_RADII = [0.22, 0.40, 0.62, 0.85]; // outer edge of each ring as fraction of total
+    const CENTER = 300;
+    const TOTAL_R = 270;
+
+    let items = [];
+    let editingId = null;
+    let selectedRing = null;
+    let selectedCat = null;
+    let activeFilter = 'all';
+
+    // ── PERSISTENCE ──
+    function load() {
+      try {
+        const d = localStorage.getItem('techradar');
+        if (d) items = JSON.parse(d);
+      } catch(e) {}
+      if (!items.length) loadDefaults();
+    }
+
+    function save() {
+      localStorage.setItem('techradar', JSON.stringify(items));
+    }
+
+    function loadDefaults() {
+      items = [
+        { id: uid(), name: 'TypeScript', ring: 'adopt', category: 'languages', desc: 'Primary language for all projects', isNew: false },
+        { id: uid(), name: 'NestJS', ring: 'adopt', category: 'frameworks', desc: 'Backend framework of choice', isNew: false },
+        { id: uid(), name: 'Redis', ring: 'adopt', category: 'tools', desc: 'Caching, pub/sub, queues', isNew: false },
+        { id: uid(), name: 'PostgreSQL', ring: 'adopt', category: 'tools', desc: 'Primary database', isNew: false },
+        { id: uid(), name: 'Docker', ring: 'adopt', category: 'tools', desc: 'Container runtime for everything', isNew: false },
+        { id: uid(), name: 'AI-Assisted Dev', ring: 'adopt', category: 'techniques', desc: '5x productivity gains with AI coding assistants', isNew: true },
+        { id: uid(), name: 'Bun', ring: 'trial', category: 'tools', desc: 'Fast JS runtime, testing for prod use', isNew: true },
+        { id: uid(), name: 'MQTT', ring: 'adopt', category: 'tools', desc: 'IoT messaging protocol', isNew: false },
+        { id: uid(), name: 'Effect-TS', ring: 'assess', category: 'frameworks', desc: 'Functional programming for TypeScript', isNew: true },
+        { id: uid(), name: 'Drizzle ORM', ring: 'trial', category: 'frameworks', desc: 'Lightweight TypeScript ORM', isNew: true },
+        { id: uid(), name: 'WebAssembly', ring: 'assess', category: 'techniques', desc: 'Near-native web performance', isNew: false },
+        { id: uid(), name: 'Microservices', ring: 'adopt', category: 'techniques', desc: 'Architecture pattern for BeamLive v3', isNew: false },
+        { id: uid(), name: 'MCP Servers', ring: 'trial', category: 'techniques', desc: 'Custom AI agent integration protocol', isNew: true },
+        { id: uid(), name: 'jQuery', ring: 'hold', category: 'frameworks', desc: 'Legacy — avoid in new projects', isNew: false },
+        { id: uid(), name: 'Rust', ring: 'assess', category: 'languages', desc: 'Systems programming, CLI tools', isNew: false },
+        { id: uid(), name: 'Go', ring: 'trial', category: 'languages', desc: 'High-performance services', isNew: false },
+        { id: uid(), name: 'Prometheus', ring: 'adopt', category: 'tools', desc: 'Monitoring and alerting', isNew: false },
+        { id: uid(), name: 'Grafana', ring: 'adopt', category: 'tools', desc: 'Observability dashboards', isNew: false },
+        { id: uid(), name: 'Event Sourcing', ring: 'assess', category: 'techniques', desc: 'For audit-heavy domains', isNew: false },
+        { id: uid(), name: 'Tailwind CSS', ring: 'trial', category: 'frameworks', desc: 'Utility-first CSS', isNew: false },
+      ];
+      save();
+    }
+
+    function uid() { return Math.random().toString(36).substr(2, 9); }
+
+    // ── RADAR RENDERING ──
+    function renderRadar() {
+      const svg = document.getElementById('radar');
+      let html = '';
+
+      // Background rings
+      for (let i = RING_RADII.length - 1; i >= 0; i--) {
+        const r = RING_RADII[i] * TOTAL_R;
+        const opacity = 0.04 + i * 0.02;
+        html += `<circle cx="${CENTER}" cy="${CENTER}" r="${r}" fill="rgba(255,255,255,${opacity})" stroke="var(--border)" stroke-width="1"/>`;
+      }
+
+      // Cross lines (quadrant dividers)
+      html += `<line x1="${CENTER}" y1="${CENTER - TOTAL_R}" x2="${CENTER}" y2="${CENTER + TOTAL_R}" stroke="var(--border)" stroke-width="1"/>`;
+      html += `<line x1="${CENTER - TOTAL_R}" y1="${CENTER}" x2="${CENTER + TOTAL_R}" y2="${CENTER}" stroke="var(--border)" stroke-width="1"/>`;
+
+      // Ring labels
+      const ringNames = ['ADOPT', 'TRIAL', 'ASSESS', 'HOLD'];
+      const ringMidR = [
+        RING_RADII[0] * 0.5,
+        (RING_RADII[0] + RING_RADII[1]) * 0.5,
+        (RING_RADII[1] + RING_RADII[2]) * 0.5,
+        (RING_RADII[2] + RING_RADII[3]) * 0.5,
+      ];
+      for (let i = 0; i < 4; i++) {
+        const y = CENTER - ringMidR[i] * TOTAL_R;
+        html += `<text x="${CENTER}" y="${y + 3}" class="ring-label">${ringNames[i]}</text>`;
+      }
+
+      // Quadrant labels
+      const qlabels = ['Languages', 'Frameworks', 'Tools', 'Techniques'];
+      const qpos = [
+        [CENTER - TOTAL_R * 0.55, CENTER - TOTAL_R * 0.92],
+        [CENTER + TOTAL_R * 0.55, CENTER - TOTAL_R * 0.92],
+        [CENTER - TOTAL_R * 0.55, CENTER + TOTAL_R * 0.96],
+        [CENTER + TOTAL_R * 0.55, CENTER + TOTAL_R * 0.96],
+      ];
+      for (let i = 0; i < 4; i++) {
+        html += `<text x="${qpos[i][0]}" y="${qpos[i][1]}" class="quadrant-label">${qlabels[i]}</text>`;
+      }
+
+      // Place blips
+      const filtered = activeFilter === 'all' ? items : items.filter(it => it.ring === activeFilter);
+      const placed = placeBlips(filtered);
+      for (const b of placed) {
+        const color = CAT_COLORS[b.item.category] || '#888';
+        const newClass = b.item.isNew ? 'blip-new' : '';
+        html += `<g class="blip" onclick="editItem('${b.item.id}')" transform="translate(${b.x},${b.y})">`;
+        html += `<circle r="8" fill="${color}" class="blip-circle ${newClass}"/>`;
+        html += `<text y="20" class="blip-label">${truncate(b.item.name, 12)}</text>`;
+        html += `</g>`;
+      }
+
+      svg.innerHTML = html;
+    }
+
+    function placeBlips(blips) {
+      const catQuadrant = { languages: 0, frameworks: 1, tools: 2, techniques: 3 };
+      // quadrant angles: 0=top-left, 1=top-right, 2=bottom-left, 3=bottom-right
+      const quadAngles = [
+        [Math.PI, Math.PI * 1.5],     // top-left
+        [Math.PI * 1.5, Math.PI * 2], // top-right
+        [Math.PI * 0.5, Math.PI],     // bottom-left
+        [0, Math.PI * 0.5],           // bottom-right
+      ];
+
+      const results = [];
+      // Group by ring+quadrant for even spacing
+      const groups = {};
+      for (const item of blips) {
+        const ri = RINGS.indexOf(item.ring);
+        const qi = catQuadrant[item.category] ?? 0;
+        const key = `${ri}-${qi}`;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(item);
+      }
+
+      for (const key of Object.keys(groups)) {
+        const [ri, qi] = key.split('-').map(Number);
+        const group = groups[key];
+        const innerR = ri === 0 ? 0 : RING_RADII[ri - 1];
+        const outerR = RING_RADII[ri];
+        const [aStart, aEnd] = quadAngles[qi];
+        const aPad = 0.08;
+        const rPad = 0.02;
+
+        for (let i = 0; i < group.length; i++) {
+          // Deterministic placement based on name hash
+          const hash = hashStr(group[i].name + group[i].id);
+          const t = (hash % 1000) / 1000;
+          const t2 = ((hash * 7) % 1000) / 1000;
+          const angle = aStart + aPad + (aEnd - aStart - 2 * aPad) * t;
+          const radius = (innerR + rPad + (outerR - innerR - 2 * rPad) * t2) * TOTAL_R;
+          const x = CENTER + Math.cos(angle) * radius;
+          const y = CENTER + Math.sin(angle) * radius;
+          results.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, item: group[i] });
+        }
+      }
+      return results;
+    }
+
+    function hashStr(s) {
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+      return Math.abs(h);
+    }
+
+    function truncate(s, n) { return s.length > n ? s.slice(0, n-1) + '…' : s; }
+
+    // ── SIDEBAR ──
+    function renderList() {
+      const list = document.getElementById('item-list');
+      const filtered = activeFilter === 'all' ? [...items] : items.filter(it => it.ring === activeFilter);
+      filtered.sort((a, b) => {
+        const ri = RINGS.indexOf(a.ring) - RINGS.indexOf(b.ring);
+        if (ri !== 0) return ri;
+        return a.name.localeCompare(b.name);
+      });
+
+      document.getElementById('item-count').textContent = `${filtered.length} item${filtered.length !== 1 ? 's' : ''}`;
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div><p>No technologies yet</p><button class="btn btn-primary" onclick="openModal()">Add your first</button></div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => `
+        <div class="item-card" onclick="editItem('${item.id}')">
+          <div class="item-card-header">
+            <span class="item-name">${item.isNew ? '✨ ' : ''}${item.name}</span>
+            <span class="item-ring ring-${item.ring}">${item.ring}</span>
+          </div>
+          <div class="item-meta">
+            <span class="cat-dot" style="background:${CAT_COLORS[item.category]}"></span>
+            ${item.category}
+            ${item.desc ? ' · ' + truncate(item.desc, 40) : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function setFilter(f) {
+      activeFilter = f;
+      document.querySelectorAll('.filter-chip').forEach(el => {
+        el.classList.toggle('active', el.dataset.filter === f);
+      });
+      render();
+    }
+
+    // ── MODAL ──
+    function openModal(id) {
+      editingId = id || null;
+      selectedRing = null;
+      selectedCat = null;
+      document.getElementById('f-name').value = '';
+      document.getElementById('f-desc').value = '';
+      document.getElementById('f-new').checked = true;
+      document.getElementById('delete-btn').style.display = 'none';
+      document.getElementById('modal-title').textContent = 'Add Technology';
+
+      document.querySelectorAll('.ring-option').forEach(el => el.classList.remove('selected'));
+      document.querySelectorAll('.cat-option').forEach(el => el.classList.remove('selected'));
+
+      if (editingId) {
+        const item = items.find(i => i.id === editingId);
+        if (item) {
+          document.getElementById('f-name').value = item.name;
+          document.getElementById('f-desc').value = item.desc || '';
+          document.getElementById('f-new').checked = item.isNew;
+          document.getElementById('delete-btn').style.display = 'block';
+          document.getElementById('modal-title').textContent = 'Edit Technology';
+          selectRing(item.ring);
+          selectCat(item.category);
+        }
+      }
+
+      document.getElementById('modal').classList.add('open');
+      setTimeout(() => document.getElementById('f-name').focus(), 100);
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+      editingId = null;
+    }
+
+    function selectRing(r) {
+      selectedRing = r;
+      document.querySelectorAll('.ring-option').forEach(el => {
+        el.classList.toggle('selected', el.dataset.ring === r);
+      });
+    }
+
+    function selectCat(c) {
+      selectedCat = c;
+      document.querySelectorAll('.cat-option').forEach(el => {
+        el.classList.toggle('selected', el.dataset.cat === c);
+      });
+    }
+
+    function saveItem() {
+      const name = document.getElementById('f-name').value.trim();
+      if (!name) { toast('Name is required'); return; }
+      if (!selectedRing) { toast('Pick a ring'); return; }
+      if (!selectedCat) { toast('Pick a category'); return; }
+
+      const desc = document.getElementById('f-desc').value.trim();
+      const isNew = document.getElementById('f-new').checked;
+
+      if (editingId) {
+        const item = items.find(i => i.id === editingId);
+        if (item) {
+          item.name = name;
+          item.ring = selectedRing;
+          item.category = selectedCat;
+          item.desc = desc;
+          item.isNew = isNew;
+        }
+      } else {
+        items.push({ id: uid(), name, ring: selectedRing, category: selectedCat, desc, isNew });
+      }
+
+      save();
+      closeModal();
+      render();
+      toast(editingId ? 'Updated!' : 'Added!');
+    }
+
+    function editItem(id) { openModal(id); }
+
+    function deleteItem() {
+      if (!editingId) return;
+      items = items.filter(i => i.id !== editingId);
+      save();
+      closeModal();
+      render();
+      toast('Removed');
+    }
+
+    // ── IMPORT/EXPORT ──
+    function exportData() {
+      const json = JSON.stringify(items, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tech-radar-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Exported!');
+    }
+
+    function importData() { document.getElementById('file-input').click(); }
+
+    function handleImport(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data)) {
+            items = data;
+            save();
+            render();
+            toast(`Imported ${data.length} items`);
+          }
+        } catch(err) { toast('Invalid JSON file'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // ── TOAST ──
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    // ── KEYBOARD ──
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // ── RENDER ──
+    function render() {
+      renderRadar();
+      renderList();
+    }
+
+    load();
+    render();
+  </script>
+
+  <!-- Tracking -->
+  <script>
+  (function() {
+    const site = 'radar';
+    const page = location.pathname || '/';
+    fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        metrics: [{
+          name: 'web_page_visits',
+          type: 'counter',
+          value: 1,
+          labels: { site, page }
+        }]
+      })
+    }).catch(() => {});
+  })();
+  </script>
+</body>
+</html>
